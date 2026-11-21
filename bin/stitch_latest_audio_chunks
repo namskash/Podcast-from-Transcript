@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+outputs="$root/outputs"
+if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
+  pink=$'\033[1;35m' cyan=$'\033[1;36m' yellow=$'\033[1;33m' reset=$'\033[0m'
+else
+  pink='' cyan='' yellow='' reset=''
+fi
+
+command -v ffmpeg >/dev/null || { echo 'Error: ffmpeg is required.' >&2; exit 1; }
+[[ -d $outputs ]] || { echo "Error: outputs directory not found: $outputs" >&2; exit 1; }
+
+# Sort all chunks by modification time, then keep each directory's newest entry.
+declare -A seen=()
+dirs=()
+while IFS= read -r -d '' entry; do
+  chunk=${entry#* }
+  dir=${chunk%/*}
+  if [[ ! ${seen[$dir]+yes} ]]; then
+    seen["$dir"]=1
+    dirs+=("$dir")
+  fi
+done < <(find "$outputs" -mindepth 2 -maxdepth 2 -type f -name 'chunk-[0-9]*.wav' -printf '%T@ %p\0' | sort -zrn)
+
+if ((${#dirs[@]} == 0)); then
+  echo 'No chunk WAV files found in outputs/.' >&2
+  exit 1
+fi
+
+printf '%s🎧 Pick your audio adventure!%s\n' "$pink" "$reset"
+for i in "${!dirs[@]}"; do
+  printf '  %s%d)%s %s%s\n' "$cyan" "$((i + 1))" "$reset" "${dirs[i]##*/}" "$( [[ $i == 0 ]] && printf ' (latest)' || : )"
+done
+read -r -p 'Choose a number [1]: ' choice || exit 1
+choice=${choice:-1}
+if [[ ! $choice =~ ^[0-9]+$ ]] || ((10#$choice < 1 || 10#$choice > ${#dirs[@]})); then
+  echo 'Error: invalid selection.' >&2
+  exit 1
+fi
+dir=${dirs[10#$choice-1]}
+name=${dir##*/}
+# Title-case each hyphen-separated word without changing the separators.
+default_name=''
+IFS='-' read -r -a words <<< "$name"
+for word in "${words[@]}"; do
+  [[ -z $default_name ]] || default_name+='-'
+  default_name+="${word^}"
+done
+read -r -p "Output filename [$default_name.mp3]: " filename || exit 1
+filename=${filename:-$default_name.mp3}
+[[ $filename == *.mp3 ]] || filename+=.mp3
+if [[ $filename == */* || $filename == . || $filename == .. ]]; then
+  echo 'Error: enter a filename, not a path.' >&2
+  exit 1
+fi
+output="$dir/$filename"
+if [[ -e $output ]]; then
+  printf '%s⚠️  %s already exists.%s\n' "$yellow" "$output" "$reset"
+  read -r -p 'Overwrite it? [y/N]: ' answer || exit 1
+  [[ $answer == [yY] || $answer == [yY][eE][sS] ]] || { echo 'Cancelled.'; exit 0; }
+  overwrite=-y
+else
+  overwrite=-n
+fi
+
+manifest=$(mktemp)
+trap 'rm -f -- "$manifest"' EXIT
+count=0
+while IFS= read -r -d '' chunk; do
+  # FFmpeg concat files use single quotes; escape embedded apostrophes.
+  escaped=${chunk//\'/\'\\\'\'}
+  printf "file '%s'\n" "$escaped" >> "$manifest"
+  ((count+=1))
+done < <(find "$dir" -maxdepth 1 -type f -name 'chunk-[0-9]*.wav' -print0 | sort -zV)
+if ((count == 0)); then
+  echo 'Error: no chunks remain in the selected directory.' >&2
+  exit 1
+fi
+printf '%s🎵 Stitching %d chunk(s)...%s\n' "$pink" "$count" "$reset"
+ffmpeg "$overwrite" -f concat -safe 0 -i "$manifest" -codec:a libmp3lame -qscale:a 2 "$output"
+printf '%s✨ Saved: %s%s\n' "$cyan" "$output" "$reset"

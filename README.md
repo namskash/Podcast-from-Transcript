@@ -110,6 +110,16 @@ Repeat `--speaker NAME=VOICE` for each speaker. Without explicit mappings, the f
 
 ## CLI Helper/Peripheral Commands
 
+### `stitch_latest_audio_chunks`
+
+Combine ordered WAV chunks into an MP3 (requires `ffmpeg` with `libmp3lame`):
+
+```bash
+./bin/stitch_latest_audio_chunks
+```
+
+The interactive script defaults to the `outputs/` subdirectory containing the most recently modified chunk. Choose another directory or accept the default, then enter a filename or accept the title-cased, hyphenated directory name. The MP3 is saved in that subdirectory; replacing an existing file requires confirmation. Set `NO_COLOR=1` to disable colors.
+
 ### `lsvoices`
 
 `lsvoices` queries the Gemini API and lists available TTS voices. It requires `GEMINI_API_KEY` to be set.
