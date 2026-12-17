@@ -9,13 +9,13 @@ Use the `podcast-transcript-builder` skill for transcript-format and speaker-cha
 
 1. **Topic and source material**
    - Use the user’s supplied request `${@}` as the starting point.
-   - If no topic or source material is supplied, ask for it.
+   - If the request does not specify a topic, consider the previous session context and infer the topic when it is obvious. State the inferred topic in the next question; ask the user to clarify if it is not obvious.
    - Accept pasted material, file paths, URLs, or a topic to research.
    - Read supplied local files and use provided source material as the factual boundary.
 
 2. **Follow-ups and focus areas**
-   - Ask one concise follow-up question about the topic’s goals, focus areas, exclusions, or must-cover points.
-   - Ask only what is needed; allow the user to say “no preference.”
+   - Ask one concise follow-up about goals, focus areas, exclusions, or must-cover points. Ask only what is needed and allow “no preference.”
+   - Batch this follow-up with the configuration questions in step 3 rather than waiting for a separate answer. If defaults are selected, ask it with any necessary topic clarification before drafting.
 
 3. **Configuration pit stop**
    At the start of this step, run:
@@ -28,17 +28,17 @@ Use the `podcast-transcript-builder` skill for transcript-format and speaker-cha
 
    Present two options:
    - **Go with defaults** — apply all defaults and proceed directly to transcript generation.
-   - **Decide each one** — ask the configuration questions below, one at a time.
+   - **Decide each one** — ask the configuration questions below together.
 
-   If the `questionnaire` tool is available, use it for selection questions. Use exactly one question per tool call. If it is unavailable, present one question and wait for the user’s reply. Never show all configuration questions at once.
+   The initial defaults-or-custom choice may be asked separately. Batch all other questions together, or in batches of at least five questions. If the `questionnaire` tool is available, use it for selection questions (up to five per call); otherwise present the batch together and wait for one reply. Combine related fields into a single question where needed to fit the tool limit, and do not wait for answers one by one. Ask a smaller follow-up batch only when clarification is genuinely necessary.
 
-   For each question, first run:
+   Before presenting the batch, run this for each relevant choice key:
 
    ```bash
    python .agents/scripts/choice_history.py list <choice-key>
    ```
 
-   Offer the returned choices sorted by usage count, along with the default. Do not add a separate Custom option; when using the questionnaire, its Other option handles free-text answers. Do not stage a default selection. Whenever the user selects a non-default option, stage it immediately:
+   Offer the returned choices sorted by usage count, along with the default. Do not add a separate Custom option; when using the questionnaire, its Other option handles free-text answers. Do not stage a default selection. After receiving the batch answers, stage each non-default selection:
 
    ```bash
    python .agents/scripts/choice_history.py stage <STAGE_FILE> <choice-key> "<selected value>"
@@ -50,25 +50,16 @@ Use the `podcast-transcript-builder` skill for transcript-format and speaker-cha
       - Options: short (about 2–3 minutes), standard (about 5 minutes, **default**), extended (about 10 minutes), or long (about 20 minutes)
       - Choice key: `podcast_length`
 
-   2. **How many speakers?**
-      - Options: 1, 2 (**default**), or 3
-      - Choice key: `speaker_count`
+   2. **What speaker setup would you like?** Combine count, labels, and each speaker’s personality in one question.
+      - Default: 2 speakers, `Coach` and `Engineer`, with distinct, natural personalities suited to the topic (a curious, encouraging Coach and a precise, analytical Engineer).
+      - Offer saved choices where practical and allow a free-text setup for 1, 2, or 3 speakers. Stage non-default values separately under `speaker_count`, `speaker_labels`, and `personalities` as applicable.
 
-   3. **What are the speakers’ names or labels?**
-      - Options: `Coach` and `Engineer` (**default**); use Other for different labels
-      - Choice key: `speaker_labels`
-
-   4. **What is each speaker’s personality?** Ask separately for each speaker.
-      - Default: distinct, natural personalities suited to the topic (a curious, encouraging Coach and a precise, analytical Engineer)
-      - Options: the default or a history choice; use Other for a new description
-      - Choice key: `personalities`
-
-   5. **What is the transcript’s humor level?**
+   3. **What is the transcript’s humor level?**
       - Options: none, light (**default**), playful, or frequent
       - Choice key: `humour_level`
       - If one speaker is serious and another humorous, put jokes primarily in the humorous speaker’s dialogue.
 
-   6. **What references, metaphors, or comparisons should be used?**
+   4. **What references, metaphors, or comparisons should be used?**
       - Use a multi-select question when the questionnaire supports it.
       - Options: none (**default**), or individual references such as cricket, Linux, badminton, painting, or Rubik’s Cube.
       - If multiple references are selected, stage each reference as a separate value under `references`; never stage the combined selection as one value.
