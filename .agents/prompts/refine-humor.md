@@ -27,7 +27,8 @@ This is an editing pass, not transcript creation. Do not invoke the podcast-tran
 
 - Judge each bit for a clear setup, surprise, specificity, timing, and natural spoken delivery.
 - Improve weak punchlines, playful speaker banter, and callbacks grounded in the inspected excerpts. Keep strong jokes; do not rewrite merely to change wording.
-- Prefer concise, topic-specific humor over generic quips, strained metaphors, or extra explanation. Not every line needs a joke.
+- Preserve existing cultural, sporting, and other references when refining jokes. Improve the joke within the same reference or analogy rather than replacing it with an unrelated one; for example, make a weak cricket joke a better cricket joke. The specific wording or details may change.
+- Prefer concise humor grounded in the topic and existing reference over generic quips, strained metaphors, or extra explanation. Not every line needs a joke.
 - Preserve technical accuracy and the teaching point. Do not turn a misleading analogy into a memorable misconception.
 - Preserve speaker labels, established voices, humor markers, pauses, section structure, and transcript formatting.
 - Keep dialogue suitable for TTS: spoken text, not Markdown styling or added stage directions.
